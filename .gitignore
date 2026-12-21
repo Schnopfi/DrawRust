@@ -1,0 +1,26 @@
+# Rust / Cargo
+/target/
+**/*.rs.bk
+*.pdb
+
+# Note: Cargo.lock is intentionally NOT ignored because DrawRust is an application (binary).
+
+# IDE & Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs & temporary files
+*.log
+/tmp/
+
+# Local test notebooks / user data
+/local_notebooks/
+*.draw.tmp
