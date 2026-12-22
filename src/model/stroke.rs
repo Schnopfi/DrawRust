@@ -1,6 +1,13 @@
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum StrokeKind {
+    #[default]
+    Pen,
+    Highlighter,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct StrokePoint {
     pub x: f32,
@@ -25,15 +32,28 @@ impl StrokePoint {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Stroke {
     pub id: Uuid,
+    #[serde(default)]
+    pub kind: StrokeKind,
     pub color: [f32; 4],
     pub base_width: f32,
     pub points: Vec<StrokePoint>,
 }
 
 impl Stroke {
+    #[cfg(test)]
     pub fn new(color: [f32; 4], base_width: f32, first_point: StrokePoint) -> Self {
+        Self::new_with_kind(StrokeKind::Pen, color, base_width, first_point)
+    }
+
+    pub fn new_with_kind(
+        kind: StrokeKind,
+        color: [f32; 4],
+        base_width: f32,
+        first_point: StrokePoint,
+    ) -> Self {
         Self {
             id: Uuid::new_v4(),
+            kind,
             color,
             base_width: base_width.max(0.5),
             points: vec![first_point],
@@ -42,7 +62,19 @@ impl Stroke {
 
     /// Computes the half-width at a given pressure value in `[0.0, 1.0]`.
     pub fn half_width_at_pressure(&self, pressure: f32) -> f32 {
-        (self.base_width * 0.5) * (0.2 + 0.8 * pressure.clamp(0.0, 1.0))
+        let p = pressure.clamp(0.0, 1.0);
+        match self.kind {
+            StrokeKind::Pen => (self.base_width * 0.5) * (0.2 + 0.8 * p),
+            StrokeKind::Highlighter => (self.base_width * 0.5) * (0.85 + 0.15 * p),
+        }
+    }
+
+    /// Translates all points of this stroke by `delta` (`[dx, dy]`).
+    pub fn translate(&mut self, delta: [f32; 2]) {
+        for p in &mut self.points {
+            p.x += delta[0];
+            p.y += delta[1];
+        }
     }
 
     /// Returns the world-space axis-aligned bounding box `(min, max)` padded by stroke radius.
@@ -104,6 +136,36 @@ impl Stroke {
     }
 }
 
+/// Runs one Chaikin corner-cutting smoothing pass while preserving the exact endpoints.
+pub fn smooth_stroke_points(points: &[StrokePoint]) -> Vec<StrokePoint> {
+    if points.len() < 4 {
+        return points.to_vec();
+    }
+
+    let mut out = Vec::with_capacity(points.len() * 2);
+    out.push(points[0]);
+
+    for pair in points.windows(2) {
+        let a = pair[0];
+        let b = pair[1];
+        out.push(StrokePoint::new(
+            0.75 * a.x + 0.25 * b.x,
+            0.75 * a.y + 0.25 * b.y,
+            0.75 * a.pressure + 0.25 * b.pressure,
+        ));
+        out.push(StrokePoint::new(
+            0.25 * a.x + 0.75 * b.x,
+            0.25 * a.y + 0.75 * b.y,
+            0.25 * a.pressure + 0.75 * b.pressure,
+        ));
+    }
+
+    if let Some(&last) = points.last() {
+        out.push(last);
+    }
+    out
+}
+
 fn dist_sq(a: [f32; 2], b: [f32; 2]) -> f32 {
     let dx = a[0] - b[0];
     let dy = a[1] - b[1];
@@ -151,5 +213,57 @@ mod tests {
         s.points.push(StrokePoint::new(100.0, 0.0, 1.0));
         assert!(s.hit_test([50.0, 2.5], 1.0));
         assert!(!s.hit_test([50.0, 10.0], 1.0));
+    }
+
+    #[test]
+    fn legacy_stroke_without_kind_defaults_to_pen() {
+        let json = r#"{
+            "id": "00000000-0000-0000-0000-000000000001",
+            "color": [0.1, 0.1, 0.1, 1.0],
+            "base_width": 4.0,
+            "points": [{ "x": 1.0, "y": 2.0, "pressure": 0.5 }]
+        }"#;
+        let stroke: Stroke = serde_json::from_str(json).expect("deserialize legacy stroke");
+        assert_eq!(stroke.kind, StrokeKind::Pen);
+    }
+
+    #[test]
+    fn highlighter_width_is_nearly_uniform() {
+        let h = Stroke::new_with_kind(
+            StrokeKind::Highlighter,
+            [1.0, 0.9, 0.2, 0.35],
+            20.0,
+            StrokePoint::new(0.0, 0.0, 0.1),
+        );
+        let low = h.half_width_at_pressure(0.0);
+        let high = h.half_width_at_pressure(1.0);
+        assert!((low - 8.5).abs() < 1e-4);
+        assert!((high - 10.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn translate_moves_all_points() {
+        let mut s = Stroke::new([0.0, 0.0, 0.0, 1.0], 3.0, StrokePoint::new(1.0, 2.0, 0.5));
+        s.points.push(StrokePoint::new(5.0, -3.0, 0.8));
+        s.translate([10.0, -4.0]);
+        assert_eq!(s.points[0].pos(), [11.0, -2.0]);
+        assert_eq!(s.points[1].pos(), [15.0, -7.0]);
+    }
+
+    #[test]
+    fn smooth_stroke_preserves_endpoints_and_cuts_corners() {
+        let pts = vec![
+            StrokePoint::new(0.0, 0.0, 0.2),
+            StrokePoint::new(0.0, 100.0, 0.8),
+            StrokePoint::new(100.0, 100.0, 0.8),
+            StrokePoint::new(100.0, 0.0, 0.4),
+        ];
+        let smoothed = smooth_stroke_points(&pts);
+        assert!(smoothed.len() > pts.len());
+        assert_eq!(smoothed.first().unwrap().pos(), [0.0, 0.0]);
+        assert_eq!(smoothed.last().unwrap().pos(), [100.0, 0.0]);
+        // Short strokes are left unchanged
+        let short = &pts[..3];
+        assert_eq!(smooth_stroke_points(short).len(), 3);
     }
 }

@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::model::Document;
+use crate::model::{Document, PageLayout};
 use crate::storage::io::save_atomic;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -196,7 +196,17 @@ impl Workspace {
         self.refresh()
     }
 
+    #[cfg(test)]
     pub fn create_page(&mut self, section: &Path, name: &str) -> Result<PathBuf, String> {
+        self.create_page_with_layout(section, name, PageLayout::default())
+    }
+
+    pub fn create_page_with_layout(
+        &mut self,
+        section: &Path,
+        name: &str,
+        layout: PageLayout,
+    ) -> Result<PathBuf, String> {
         self.ensure_inside_root(section)?;
         let clean = strip_draw_suffix(&Self::sanitize_name(name)?);
         let clean = Self::sanitize_name(&clean)?;
@@ -204,7 +214,11 @@ impl Workspace {
         if path.exists() {
             return Err("Seite existiert bereits.".to_string());
         }
-        save_atomic(&path, &Document::new())?;
+        let doc = Document {
+            layout,
+            ..Document::new()
+        };
+        save_atomic(&path, &doc)?;
         self.refresh()?;
         Ok(path)
     }

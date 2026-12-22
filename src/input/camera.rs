@@ -30,7 +30,6 @@ impl Camera {
         ]
     }
 
-    #[cfg(test)]
     pub fn world_to_screen(&self, world: [f32; 2], viewport: [f32; 2]) -> [f32; 2] {
         [
             (world[0] - self.offset[0]) * self.zoom + viewport[0] * 0.5,

@@ -4,16 +4,26 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::model::TextFont;
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AppConfig {
     pub workspace_root: PathBuf,
     #[serde(default)]
     pub last_page: Option<PathBuf>,
-    #[serde(default = "default_sidebar_open")]
+    #[serde(default = "default_true")]
     pub sidebar_open: bool,
+    #[serde(default)]
+    pub dark_mode: bool,
+    #[serde(default = "default_true")]
+    pub scribble_to_erase: bool,
+    #[serde(default)]
+    pub text_font: TextFont,
+    #[serde(default)]
+    pub excalidraw_images_dir: Option<PathBuf>,
 }
 
-fn default_sidebar_open() -> bool {
+fn default_true() -> bool {
     true
 }
 
@@ -23,6 +33,10 @@ impl Default for AppConfig {
             workspace_root: default_workspace_root(),
             last_page: None,
             sidebar_open: true,
+            dark_mode: false,
+            scribble_to_erase: true,
+            text_font: TextFont::Sans,
+            excalidraw_images_dir: None,
         }
     }
 }
@@ -143,6 +157,10 @@ mod tests {
             workspace_root: dir.join("notebooks"),
             last_page: Some(dir.join("notebooks/Std/Sec/Page.draw")),
             sidebar_open: false,
+            dark_mode: true,
+            scribble_to_erase: false,
+            text_font: TextFont::CascadiaCode,
+            excalidraw_images_dir: Some(dir.join("attachments")),
         };
 
         cfg.save_to(&cfg_path).expect("save config should succeed");

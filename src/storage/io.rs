@@ -1,5 +1,5 @@
 use std::fs::{self, File};
-use std::io::Write;
+use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 
 use crate::model::document::CURRENT_SCHEMA_VERSION;
@@ -27,16 +27,20 @@ pub fn save_atomic(path: &Path, doc: &Document) -> Result<(), String> {
         }
     }
 
-    let bytes = serde_json::to_vec_pretty(doc)
-        .map_err(|e| format!("Serialisierung fehlgeschlagen: {e}"))?;
-
     let tmp_path = temp_path_for(path);
     {
-        let mut file = File::create(&tmp_path)
+        let file = File::create(&tmp_path)
             .map_err(|e| format!("Temp-Datei konnte nicht erstellt werden: {e}"))?;
-        file.write_all(&bytes)
+        let mut writer = BufWriter::with_capacity(64 * 1024, file);
+        serde_json::to_writer(&mut writer, doc)
+            .map_err(|e| format!("Serialisierung fehlgeschlagen: {e}"))?;
+        writer
+            .flush()
             .map_err(|e| format!("Schreiben fehlgeschlagen: {e}"))?;
-        file.sync_all()
+        writer
+            .into_inner()
+            .map_err(|e| format!("Schreiben fehlgeschlagen: {e}"))?
+            .sync_all()
             .map_err(|e| format!("Sync fehlgeschlagen: {e}"))?;
     }
 
@@ -67,7 +71,7 @@ pub fn load_document(path: &Path) -> Result<Document, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::document::PageLayout;
+    use crate::model::document::{BookViewMode, PageLayout};
     use crate::model::{BackgroundStyle, Stroke, StrokePoint};
 
     #[test]
@@ -77,7 +81,10 @@ mod tests {
 
         let mut doc = Document::new();
         doc.background = BackgroundStyle::Dots;
-        doc.layout = PageLayout::FixedA4 { page_count: 2 };
+        doc.layout = PageLayout::FixedA4 {
+            page_count: 2,
+            view_mode: BookViewMode::Spread,
+        };
         let mut stroke = Stroke::new([0.1, 0.2, 0.8, 1.0], 5.0, StrokePoint::new(1.0, 2.0, 0.6));
         stroke.points.push(StrokePoint::new(10.0, 20.0, 0.9));
         doc.strokes.push(stroke);
