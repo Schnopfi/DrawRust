@@ -2905,10 +2905,20 @@ impl ApplicationHandler for App {
             return;
         }
 
-        let attrs = Window::default_attributes()
+        let mut attrs = Window::default_attributes()
             .with_title("DrawRust")
             .with_inner_size(LogicalSize::new(1360.0, 860.0))
             .with_decorations(false);
+        if let Some(icon) = load_window_icon() {
+            attrs = attrs.with_window_icon(Some(icon));
+        }
+        #[cfg(target_os = "linux")]
+        {
+            use winit::platform::wayland::WindowAttributesExtWayland;
+            use winit::platform::x11::WindowAttributesExtX11;
+            attrs = WindowAttributesExtWayland::with_name(attrs, "rustdraw", "rustdraw");
+            attrs = WindowAttributesExtX11::with_name(attrs, "rustdraw", "rustdraw");
+        }
         let window = match event_loop.create_window(attrs) {
             Ok(w) => Arc::new(w),
             Err(err) => {
@@ -3775,6 +3785,13 @@ fn transform_imported(
         img.size[0] = (img.size[0] * scale).max(16.0);
         img.size[1] = (img.size[1] * scale).max(16.0);
     }
+}
+
+fn load_window_icon() -> Option<winit::window::Icon> {
+    const ICON_PNG: &[u8] = include_bytes!("../assets/icon.png");
+    let img = image::load_from_memory(ICON_PNG).ok()?.to_rgba8();
+    let (w, h) = img.dimensions();
+    winit::window::Icon::from_rgba(img.into_raw(), w, h).ok()
 }
 
 fn main() {

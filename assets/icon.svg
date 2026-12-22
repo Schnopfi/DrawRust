@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#252538"/>
+      <stop offset="100%" stop-color="#181825"/>
+    </linearGradient>
+    <linearGradient id="ink" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#89B4FA"/>
+      <stop offset="100%" stop-color="#CBA6F7"/>
+    </linearGradient>
+    <linearGradient id="stylus" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#CBA6F7"/>
+      <stop offset="100%" stop-color="#FAB387"/>
+    </linearGradient>
+    <filter id="shadow" x="-15%" y="-15%" width="130%" height="135%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#09090F" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+
+  <!-- Squircle app container (Catppuccin Mocha) -->
+  <rect x="12" y="12" width="232" height="232" rx="54" fill="url(#bg)" stroke="#45475A" stroke-width="4"/>
+
+  <!-- Warm ivory notebook sheet -->
+  <g filter="url(#shadow)">
+    <rect x="52" y="44" width="144" height="168" rx="18" fill="#FDFCF9"/>
+    <!-- Subtle warm spine strip on left -->
+    <path d="M70 44 H74 V212 H70 A18 18 0 0 1 52 194 V62 A18 18 0 0 1 70 44 Z" fill="#F2EDE4"/>
+    <rect x="73" y="44" width="2.5" height="168" fill="#E1D8C9"/>
+  </g>
+
+  <!-- Subtle notebook grid lines -->
+  <g stroke="#E6E0D4" stroke-width="1.8">
+    <line x1="98" y1="44" x2="98" y2="212"/>
+    <line x1="126" y1="44" x2="126" y2="212"/>
+    <line x1="154" y1="44" x2="154" y2="212"/>
+    <line x1="182" y1="44" x2="182" y2="212"/>
+    <line x1="76" y1="74" x2="196" y2="74"/>
+    <line x1="76" y1="104" x2="196" y2="104"/>
+    <line x1="76" y1="134" x2="196" y2="134"/>
+    <line x1="76" y1="164" x2="196" y2="164"/>
+    <line x1="76" y1="194" x2="196" y2="194"/>
+  </g>
+
+  <!-- Smooth handwritten ink wave -->
+  <path d="M88 176 C104 128, 128 196, 150 144 C162 116, 174 128, 180 120"
+        fill="none" stroke="url(#ink)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Diagonal Wacom stylus -->
+  <g transform="rotate(38 164 114)" filter="url(#shadow)">
+    <!-- Stylus body -->
+    <rect x="150" y="34" width="28" height="106" rx="12" fill="url(#stylus)"/>
+    <!-- Grip band -->
+    <rect x="150" y="102" width="28" height="18" fill="#313244"/>
+    <!-- Highlight ridge -->
+    <rect x="156" y="42" width="5" height="54" rx="2.5" fill="#FFFFFF" fill-opacity="0.35"/>
+    <!-- Nib cone -->
+    <path d="M152 136 L176 136 L164 168 Z" fill="#FDFCF9"/>
+    <!-- Nib tip -->
+    <path d="M160 156 L168 156 L164 168 Z" fill="#1E1E2E"/>
+  </g>
+</svg>
