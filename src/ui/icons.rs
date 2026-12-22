@@ -626,3 +626,61 @@ pub fn paint_scribble_erase_icon(painter: &Painter, rect: Rect, color: Color32) 
     ];
     painter.add(Shape::line(pts, Stroke::new(1.5, color)));
 }
+
+/// Up arrow to a top bar (jump to start of content).
+pub fn paint_jump_top_icon(painter: &Painter, rect: Rect, color: Color32) {
+    let c = rect.center();
+    let r = rect.width().min(rect.height()) * 0.30;
+    let s = Stroke::new(1.6, color);
+    painter.line_segment(
+        [
+            Pos2::new(c.x - r * 0.85, c.y - r * 0.78),
+            Pos2::new(c.x + r * 0.85, c.y - r * 0.78),
+        ],
+        s,
+    );
+    painter.line_segment(
+        [
+            Pos2::new(c.x, c.y + r * 0.82),
+            Pos2::new(c.x, c.y - r * 0.35),
+        ],
+        s,
+    );
+    painter.add(Shape::line(
+        vec![
+            Pos2::new(c.x - r * 0.58, c.y + r * 0.22),
+            Pos2::new(c.x, c.y - r * 0.35),
+            Pos2::new(c.x + r * 0.58, c.y + r * 0.22),
+        ],
+        s,
+    ));
+}
+
+/// Down arrow to a bottom bar (jump to end of content).
+pub fn paint_jump_bottom_icon(painter: &Painter, rect: Rect, color: Color32) {
+    let c = rect.center();
+    let r = rect.width().min(rect.height()) * 0.30;
+    let s = Stroke::new(1.6, color);
+    painter.line_segment(
+        [
+            Pos2::new(c.x - r * 0.85, c.y + r * 0.78),
+            Pos2::new(c.x + r * 0.85, c.y + r * 0.78),
+        ],
+        s,
+    );
+    painter.line_segment(
+        [
+            Pos2::new(c.x, c.y - r * 0.82),
+            Pos2::new(c.x, c.y + r * 0.35),
+        ],
+        s,
+    );
+    painter.add(Shape::line(
+        vec![
+            Pos2::new(c.x - r * 0.58, c.y - r * 0.22),
+            Pos2::new(c.x, c.y + r * 0.35),
+            Pos2::new(c.x + r * 0.58, c.y - r * 0.22),
+        ],
+        s,
+    ));
+}

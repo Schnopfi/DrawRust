@@ -2016,6 +2016,42 @@ impl RunningApp {
         }
     }
 
+    fn jump_to_content_edge(&mut self, to_end: bool) {
+        let Some(bounds) = crate::storage::document_content_bounds(&self.doc) else {
+            return;
+        };
+        if let PageLayout::FixedA4 {
+            page_count,
+            view_mode: BookViewMode::Spread,
+        } = self.doc.layout
+        {
+            let target_y = if to_end { bounds.1[1] } else { bounds.0[1] };
+            let page = PageLayout::a4_page_index_at_y(target_y, page_count);
+            let max_spread = PageLayout::a4_spread_count(page_count).saturating_sub(1);
+            self.active_book_spread = (page / 2).min(max_spread);
+            self.strokes_dirty = true;
+            self.frame_camera_for_layout();
+            self.needs_redraw = true;
+            return;
+        }
+        let left_ui = if self.config.sidebar_open {
+            SIDEBAR_DEFAULT_WIDTH
+        } else {
+            0.0
+        };
+        self.camera.offset = compute_content_jump_offset(
+            bounds,
+            self.doc.layout,
+            to_end,
+            self.camera.zoom,
+            self.logical_viewport(),
+            left_ui,
+            TOP_CHROME_HEIGHT,
+            STATUSBAR_HEIGHT,
+        );
+        self.needs_redraw = true;
+    }
+
     fn apply_commands(&mut self, commands: Vec<UiCommand>) {
         for cmd in commands {
             match cmd {
@@ -2431,6 +2467,8 @@ impl RunningApp {
                 UiCommand::JumpToA4Page(page_idx) => {
                     self.jump_to_a4_page(page_idx);
                 }
+                UiCommand::JumpToContentStart => self.jump_to_content_edge(false),
+                UiCommand::JumpToContentEnd => self.jump_to_content_edge(true),
                 UiCommand::Undo => self.perform_undo(),
                 UiCommand::Redo => self.perform_redo(),
                 UiCommand::Clear => self.perform_clear(),
@@ -3166,6 +3204,12 @@ impl ApplicationHandler for App {
                     Key::Named(NamedKey::Delete | NamedKey::Backspace) => {
                         app.delete_selection();
                     }
+                    Key::Named(NamedKey::Home) => {
+                        app.jump_to_content_edge(false);
+                    }
+                    Key::Named(NamedKey::End) => {
+                        app.jump_to_content_edge(true);
+                    }
                     Key::Named(NamedKey::Escape) => {
                         app.finish_editing_text_box();
                         app.clear_selection();
@@ -3525,6 +3569,39 @@ fn resize_dir_to_cursor(dir: ResizeDirection) -> CursorIcon {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
+fn compute_content_jump_offset(
+    bounds: ([f32; 2], [f32; 2]),
+    layout: PageLayout,
+    to_end: bool,
+    zoom: f32,
+    viewport: [f32; 2],
+    left_ui: f32,
+    top_ui: f32,
+    bottom_ui: f32,
+) -> [f32; 2] {
+    let zoom = zoom.max(0.05);
+    let avail_h = (viewport[1] - top_ui - bottom_ui).max(240.0);
+    let target_y = if to_end { bounds.1[1] } else { bounds.0[1] };
+    let desired_screen_y = if to_end {
+        top_ui + avail_h * 0.72
+    } else {
+        top_ui + 36.0
+    };
+    let offset_y = target_y - (desired_screen_y - viewport[1] * 0.5) / zoom;
+    let offset_x = match layout {
+        PageLayout::Infinite {
+            width: InfiniteWidth::Unbounded,
+        } => {
+            let content_cx = (bounds.0[0] + bounds.1[0]) * 0.5;
+            let canvas_cx = left_ui + (viewport[0] - left_ui) * 0.5;
+            content_cx - (canvas_cx - viewport[0] * 0.5) / zoom
+        }
+        _ => -(left_ui * 0.5) / zoom,
+    };
+    [offset_x, offset_y]
+}
+
 fn format_import_status(
     element_count: usize,
     imported_images: usize,
@@ -3827,5 +3904,54 @@ mod tests {
         assert_eq!(bmax, [500.0, 400.0]);
         assert_eq!(center, [300.0, 300.0]);
         assert!((scale - 2.0).abs() < 1e-5);
+    }
+
+    #[test]
+    fn compute_content_jump_offset_positions_start_and_end_accurately() {
+        let vp = [1360.0, 860.0];
+        let left_ui = SIDEBAR_DEFAULT_WIDTH;
+        let top_ui = TOP_CHROME_HEIGHT;
+        let bottom_ui = STATUSBAR_HEIGHT;
+        let avail_h = vp[1] - top_ui - bottom_ui;
+        let bounds = ([100.0, -50.0], [900.0, 4200.0]);
+        let zoom = 1.2;
+
+        // A4Width: start maps to top_ui + 36, end maps to top_ui + avail_h * 0.72
+        let a4 = PageLayout::Infinite {
+            width: InfiniteWidth::A4Width,
+        };
+        let off_start =
+            compute_content_jump_offset(bounds, a4, false, zoom, vp, left_ui, top_ui, bottom_ui);
+        let cam_start = Camera {
+            offset: off_start,
+            zoom,
+        };
+        let s_top = cam_start.world_to_screen([0.0, bounds.0[1]], vp);
+        assert!((s_top[1] - (top_ui + 36.0)).abs() < 1e-3);
+
+        let off_end =
+            compute_content_jump_offset(bounds, a4, true, zoom, vp, left_ui, top_ui, bottom_ui);
+        let cam_end = Camera {
+            offset: off_end,
+            zoom,
+        };
+        let s_bot = cam_end.world_to_screen([0.0, bounds.1[1]], vp);
+        assert!((s_bot[1] - (top_ui + avail_h * 0.72)).abs() < 1e-3);
+
+        // Unbounded also centers content horizontally inside the canvas area
+        let inf = PageLayout::Infinite {
+            width: InfiniteWidth::Unbounded,
+        };
+        let off_inf =
+            compute_content_jump_offset(bounds, inf, false, zoom, vp, left_ui, top_ui, bottom_ui);
+        let cam_inf = Camera {
+            offset: off_inf,
+            zoom,
+        };
+        let content_cx = (bounds.0[0] + bounds.1[0]) * 0.5;
+        let s_center = cam_inf.world_to_screen([content_cx, bounds.0[1]], vp);
+        let expected_cx = left_ui + (vp[0] - left_ui) * 0.5;
+        assert!((s_center[0] - expected_cx).abs() < 1e-3);
+        assert!((s_center[1] - (top_ui + 36.0)).abs() < 1e-3);
     }
 }

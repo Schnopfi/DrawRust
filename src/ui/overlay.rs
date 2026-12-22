@@ -3138,6 +3138,49 @@ impl UiState {
                 });
         }
 
+        // 3d. Compact floating pill to jump to start / end of page content
+        if vm.stroke_count > 0 || vm.image_count > 0 || !vm.text_boxes.is_empty() {
+            let pill_pos = Pos2::new(canvas_rect.right() - 48.0, canvas_rect.bottom() - 80.0);
+            egui::Area::new(egui::Id::unique("content_jump_pill"))
+                .order(Order::Middle)
+                .fixed_pos(pill_pos)
+                .show(ctx, |ui| {
+                    egui::Frame::NONE
+                        .fill(pal.surface)
+                        .stroke(Stroke::new(1.0, pal.border_strong))
+                        .corner_radius(CornerRadius::same(7))
+                        .inner_margin(Margin::same(3))
+                        .show(ui, |ui| {
+                            ui.spacing_mut().item_spacing.y = 2.0;
+                            let top_resp = draw_icon_button(
+                                ui,
+                                false,
+                                true,
+                                28.0,
+                                pal,
+                                icons::paint_jump_top_icon,
+                            );
+                            if top_resp.clicked() {
+                                out.push(UiCommand::JumpToContentStart);
+                            }
+                            top_resp.on_hover_text("Zum Anfang des Inhalts (Pos1)");
+
+                            let bot_resp = draw_icon_button(
+                                ui,
+                                false,
+                                true,
+                                28.0,
+                                pal,
+                                icons::paint_jump_bottom_icon,
+                            );
+                            if bot_resp.clicked() {
+                                out.push(UiCommand::JumpToContentEnd);
+                            }
+                            bot_resp.on_hover_text("Zum Ende des Inhalts (Ende)");
+                        });
+                });
+        }
+
         // 4. Full-canvas highlight when dragging a file over the window
         if vm.file_drop_hovered {
             let fg_painter = ctx.layer_painter(egui::LayerId::new(

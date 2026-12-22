@@ -130,6 +130,8 @@ pub enum UiCommand {
         new_name: String,
     },
     DeletePage(PathBuf),
+    JumpToContentStart,
+    JumpToContentEnd,
     WindowDrag,
     WindowMinimize,
     WindowToggleMaximize,
